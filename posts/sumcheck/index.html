@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <title>[零知识证明] 第4章 交互式证明 · cnxf</title>
+  <meta name="description" content="文章讲解sumcheck协议：通过多轮随机挑战，将多元多项式在布尔超立方体上的求和归约为单点求值，分析其通信与计算开销，并用于#SAT问题；随后介绍GKR协议，通过逐层归约分层算术电路的门值声称，降低验证者开销。">
+  <meta property="og:title" content="[零知识证明] 第4章 交互式证明 · cnxf">
+  <meta property="og:site_name" content="cnxf">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500;600&family=Source+Sans+3:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap">
+  <link rel="stylesheet" href="/css/style.css">
+<meta name="generator" content="Hexo 8.1.1"></head>
+<body>
+  <header class="site-header" data-scrolled="false">
+  <div class="container">
+    <a class="wordmark" href="/" aria-label="cnxf 首页">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="17" fill="#f3e3d8"/>
+        <path d="M7 25c4-1.6 7-1.6 10 0s7 1.6 10 0 6-1.6 7-1.2" fill="none" stroke="#6a9bcc" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="24.5" cy="14.5" r="5" fill="#d97757"/>
+        <circle cx="12" cy="13" r="1.3" fill="#1a1a18"/>
+      </svg>cnxf
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      
+      <a href="/blog/">
+        <svg class="icon nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10a2 2 0 0 1 2 2v13a1.5 1.5 0 0 0-1.5-1.5h-5A1.5 1.5 0 0 1 4 16z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H14a2 2 0 0 0-2 2v13a1.5 1.5 0 0 1 1.5-1.5h5a1.5 1.5 0 0 0 1.5-1.5z"/></svg><span class="nav-label">文章</span>
+      </a>
+      
+      <a href="/about/">
+        <svg class="icon nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.2 3.9-5 7-5s5.8 1.8 7 5"/></svg><span class="nav-label">关于</span>
+      </a>
+      
+      <a href="https://github.com/cnxf09" target="_blank" rel="noopener noreferrer">
+        <svg class="icon nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg><span class="nav-label">GitHub</span>
+      </a>
+      
+    </nav>
+  </div>
+</header>
+
+  <main>
+    
+<article class="article-layout" style="--accent: #d97757">
+  <header class="article-head">
+    <div class="eyebrow">
+      <a class="chip" href="/series/notes/"><span class="swatch" aria-hidden="true"></span>数理笔记</a>
+      <time datetime="2026-11-17">2026 年 11 月 17 日</time>
+      <span class="dot"></span>
+      <span>约 11 分钟</span>
+    </div>
+    <h1>[零知识证明] 第4章 交互式证明</h1>
+    <p class="lede">文章讲解sumcheck协议：通过多轮随机挑战，将多元多项式在布尔超立方体上的求和归约为单点求值，分析其通信与计算开销，并用于#SAT问题；随后介绍GKR协议，通过逐层归约分层算术电路的门值声称，降低验证者开销。</p>
+  </header>
+
+  
+
+  <div class="article-main">
+    <details class="toc-mobile" hidden><summary>目录<span>＋</span></summary><ol class="toc-list"></ol></details>
+    <div class="prose" id="prose"><h2 id="sumcheck-协议">sumcheck 协议</h2>
+<p>sumcheck 协议是一个重要的交互式证明协议。</p>
+<p>给定一个定义在有限域<span class="math inline">\(\mathbb
+F\)</span>上的<span class="math inline">\(v\)</span>元多项式<span
+class="math inline">\(g\)</span>. sumchek 协议的补丁是,
+让证明者向验证者提供下面这个和: <span class="math display">\[
+H:=
+\sum_{b_1\in\{0,1\}}\sum_{b_2\in\{0,1\}}\cdots\sum_{b_v\in\{0,1\}}g(b_1,\cdots,b_v)=\sum_{\boldsymbol{b}\in\{0,1\}^v}g(\boldsymbol{b}).
+\]</span></p>
+<h3 id="协议开始部分">协议开始部分</h3>
+<p>在 sumcheck 协议开始时, 证明者发送一个值<span
+class="math inline">\(C_1\)</span>, 声称它等于真正的答案<span
+class="math inline">\(H\)</span>. sumcheck 协议分为<span
+class="math inline">\(v\)</span>轮.</p>
+<p>在第 1 轮开始时, 证明这发送一个多项式<span
+class="math inline">\(g_1(X_1)\)</span>声称对于如下定义的多项式<span
+class="math inline">\(s_1(X_1)\)</span> <span class="math display">\[
+s_1(X_1):=\sum_{(x_2,x_3,\cdots,x_v)\in\{0,1\}^{v-1}}g(X_1,x_2,\cdots,x_v)
+\]</span> 由<span class="math inline">\(s_1(X_1)\)</span>的定义, 我们有
+<span class="math display">\[
+H=s_1(0)+s_1(1).
+\]</span> 因此验证者检查<span
+class="math inline">\(C_1=g_1(0)+g_1(1)\)</span>, 并且检查<span
+class="math inline">\(g_1\)</span>的次数至多为<span
+class="math inline">\(\deg_1(g)\)</span>(<span
+class="math inline">\(\deg_i(g)\)</span>的含义是<span
+class="math inline">\(x_i\)</span>在<span
+class="math inline">\(g\)</span>中的次数). 当两项检查都通过后,
+协议进行下一步, 否则拒绝该断言.</p>
+<p>下面, 验证者<span class="math inline">\(\mathcal
+V\)</span>需要验证<span
+class="math inline">\(g_1(X_1)=s_1(X_1)\)</span>是否成立.sumcheck
+协议的思路是, <span class="math inline">\(\mathcal
+V\)</span>随机选择一个元素<span class="math inline">\(r_1\in \mathbb
+F\)</span>, 并确认 <span class="math display">\[
+g_1(r_1)=s_1(r_1)
+\]</span> 展开就是 <span class="math display">\[
+g_1(r_1)=\sum_{(x_2,\cdots,x_v)\in\{0,1\}^{v-1}}g(r_1,x_2,\cdots,x_v).\tag{$\ast$}
+\]</span> 这同样也符合 sumcheck 协议要检查的表达式类型.
+我们只需递归地使用上述步骤就行.</p>
+<h3 id="协议第-2-轮">协议第 2 轮</h3>
+<p>为了熟悉步骤, 我们走一遍第 2 轮的流程.</p>
+<p>现在我们的目标是验证<span
+class="math inline">\((\ast)\)</span>式的正确性. 首先证明者<span
+class="math inline">\(\mathcal P\)</span>声称<span
+class="math inline">\(g_2(X_2)=s_2(X_2)\)</span>, 其中<span
+class="math inline">\(s_2\)</span>定义为 <span class="math display">\[
+s_2(X_2):=\sum_{(x_3,\cdots,x_v)\in\{0,1\}^{v-2}}g(r_1,X_2,\cdots,x_v).
+\]</span> 然后<span class="math inline">\(\mathcal V\)</span>检查</p>
+<ol type="1">
+<li><span class="math inline">\(g_2(X_2)\)</span>的次数至多为<span
+class="math inline">\(\deg_2(g)\)</span>.</li>
+<li><span class="math inline">\(g_2(0)+g_2(1)=g_1(r_1)\)</span>.</li>
+</ol>
+<p>如果检查不通过则拒绝, 否则进行下一步.</p>
+<p>现在<span class="math inline">\(\mathcal V\)</span>要确认的是<span
+class="math inline">\(g_2(X_2)\overset{?}{=}s_2(X_2)\)</span>.同样地,
+选择<span class="math inline">\(r_2\in\mathbb F\)</span>发送给<span
+class="math inline">\(\mathcal P\)</span>以确认 <span
+class="math display">\[
+g_2(r_2)=s_2(r_2)
+\]</span></p>
+<h3 id="协议第-3-到v-1轮">协议第 3 到<span
+class="math inline">\(v-1\)</span>轮</h3>
+<p>在第<span class="math inline">\(i\)</span>轮, <span
+class="math inline">\(\mathcal P\)</span>声称 <span
+class="math display">\[
+g_i(X_i)=s_i(X_i)=\sum\limits_{(x_{i+1},\cdots,x_{v})\in\{0,1\}^{v-i}}g(r_1,\cdots,r_i-1,X_i,x_{i+1},\cdots,x_v).
+\]</span> <span class="math inline">\(\mathcal V\)</span>检查<span
+class="math inline">\(g_i(X_i)\)</span>的次数至多为<span
+class="math inline">\(\deg_i(g)\)</span>; 并且<span
+class="math inline">\(g_i(0)+g_i(1)=g_{i-1}(r_{i-1})\)</span>.
+如果不通过则拒绝, 否则进行下一步: 发送<span class="math inline">\(r_i\in
+\mathbb F\)</span>给<span class="math inline">\(\mathcal P\)</span>.</p>
+<h3 id="协议最后一轮">协议最后一轮</h3>
+<p>第<span class="math inline">\(v\)</span>轮, <span
+class="math inline">\(\mathcal P\)</span>收到一个随机数<span
+class="math inline">\(r_v\)</span>.<span class="math inline">\(\mathcal
+P\)</span>要证明<span
+class="math inline">\(g_v(r_v)=s_v(r_v)\)</span>.即 <span
+class="math display">\[
+g_v(r_v)=g(r_1,r_2,\cdots,r_v),
+\]</span> <span class="math inline">\(\mathcal P\)</span>只需要计算<span
+class="math inline">\(g_v(r_v)\)</span>然后发送给<span
+class="math inline">\(\mathcal V\)</span>, <span
+class="math inline">\(\mathcal V\)</span>可以查询(计算)<span
+class="math inline">\(g(\boldsymbol{r})=g(r_1,r_2,\cdots,r_v)\)</span>来验证.
+如果相等则接受否则拒绝.</p>
+<h3 id="协议的完备性与可靠性">协议的完备性与可靠性</h3>
+<p><占位后补></p>
+<h3 id="开销讨论">开销讨论</h3>
+<p>sumcheck 协议对<span
+class="math inline">\(g\)</span>的每一个变量执行议论, 总共执行轮<span
+class="math inline">\(v\)</span>轮, 证明者向验证者发送的通信总量为<span
+class="math inline">\(\sum_{i=1}^v(\deg_i(g)+1)=v+\sum_{i=1}^v\deg_i(g)\le
+v(d+1)\)</span>.个域元素. 我们假设每个变量的次数至多为<span
+class="math inline">\(d\)</span>, 计算一次<span
+class="math inline">\(g\)</span>的成本为<span
+class="math inline">\(T_g\)</span>. 下表记录了 sumcheck
+协议的相关开销.</p>
+<table>
+<colgroup>
+<col style="width: 6%" />
+<col style="width: 12%" />
+<col style="width: 28%" />
+<col style="width: 22%" />
+<col style="width: 30%" />
+</colgroup>
+<thead>
+<tr>
+<th>项目</th>
+<th>交互轮数</th>
+<th>通信量</th>
+<th>验证者计算量</th>
+<th>证明者计算量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>开销</td>
+<td><span class="math inline">\(v\)</span>轮</td>
+<td><span class="math inline">\(O(v(d+1))\)</span>个域元素</td>
+<td><span class="math inline">\(O(v(d+1))+T_g\)</span></td>
+<td><span class="math inline">\(O((d+1)2^v(T_g+1))\)</span></td>
+</tr>
+</tbody>
+</table>
+<h3 id="sumcheck-的应用-sat-in-ip">sumcheck 的应用: #SAT <span
+class="math inline">\(\in\)</span> IP</h3>
+<h4 id="布尔公式与电路">布尔公式与电路</h4>
+<p>变量<span
+class="math inline">\(x_1,x_2,\cdots,x_n\)</span>上的布尔公式是一棵二叉树,
+每个叶子标记为一个变量<span class="math inline">\(x_i\)</span>或其否定,
+每个非叶子节点计算其两个子节点的 AND 或 OR. 树中的每个节点也称为一个门.
+树根是公式的输出门. 公式的大小<span
+class="math inline">\(S\)</span>是树的叶子数.</p>
+<figure>
+<img src="image-20261119205753361.png"
+alt="一个布尔公式的例子" />
+<figcaption aria-hidden="true">一个布尔公式的例子</figcaption>
+</figure>
+<h3 id="sat-问题">#SAT 问题</h3>
+<div class="callout callout-definition"><div class="callout-title">#SAT问题</div><div class="callout-body"><p>令<span class="math inline">\(\phi\)</span>为任意一个具有<span
+class="math inline">\(n\)</span>个变量, 大小为<span
+class="math inline">\(S={\rm poly}(n)\)</span>的布尔公式,
+同时以表示公式本身及其在<span
+class="math inline">\(\{0,1\}^n\)</span>上计算的函数.#SAT
+问题的目标是计算<span
+class="math inline">\(\phi\)</span>的满足赋值数(使得<span
+class="math inline">\(\phi\)</span>的输出为<span
+class="math inline">\(1\)</span>的赋值数).</p>
+</div></div>
+<p>该问题等价于计算 <span class="math display">\[
+\sum_{x\in\{0,1\}^n}\phi(x).\tag{$\ast$}
+\]</span> 这自然让我们想到 sumcheck 协议</p>
+<p>为了应用 sumcheck 协议计算<span
+class="math inline">\((\ast)\)</span>式, 我们需要在合适的有限域<span
+class="math inline">\(\mathbb F\)</span>上找到一个<span
+class="math inline">\(\phi\)</span>的总次数为<span
+class="math inline">\({\rm poly}(S)\)</span>的多项式扩展<span
+class="math inline">\(g\)</span>. 然后问题就变成了计算<span
+class="math inline">\(\sum\limits_{x\in\{0,1\}^n}g(x)\)</span>,
+这完全就是 sumcheck 协议要解决的问题. 我们如下定义<span
+class="math inline">\(g\)</span>.</p>
+<p>令<span class="math inline">\(\mathbb F\)</span>为一个大小至少为<span
+class="math inline">\(S^4\)</span>的有限域(更大的域可以保证更小的可靠性误差).
+我们可以把<span class="math inline">\(\phi\)</span>转化为<span
+class="math inline">\(\mathbb F\)</span>上的算术电路<span
+class="math inline">\(\psi\)</span>, 计算所需的<span
+class="math inline">\(\phi\)</span>扩展<span
+class="math inline">\(g\)</span>.</p>
+<ul>
+<li>对于<span class="math inline">\(\phi\)</span>中计算两个输入<span
+class="math inline">\(y,z\)</span>的 AND 任意门, <span
+class="math inline">\(\psi\)</span>用<span class="math inline">\(\mathbb
+F\)</span>上的<span class="math inline">\(y\)</span>与<span
+class="math inline">\(z\)</span>乘法来替换.<span
+class="math inline">\({\rm AND}(y,z)=y\cdot z\)</span></li>
+<li>用<span class="math inline">\(y+z-y\cdot z\)</span>替换
+任意计算<span class="math inline">\({\rm OR}(y,z)\)</span>的门</li>
+</ul>
+<p>这个具体的协议开销如下</p>
+<table>
+<thead>
+<tr>
+<th>通信量</th>
+<th>轮数</th>
+<th>验证者时间</th>
+<th>证明者时间</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="math inline">\(O(S)\)</span>个域元素</td>
+<td><span class="math inline">\(n\)</span></td>
+<td><span class="math inline">\(O(S)\)</span></td>
+<td><span class="math inline">\(O(S^2\cdot2^n)\)</span></td>
+</tr>
+</tbody>
+</table>
+<h2 id="gkr-协议">GKR 协议</h2>
+<h3 id="协议概述">协议概述</h3>
+<p><span class="math inline">\(\mathcal P\)</span>和和<span
+class="math inline">\(\mathcal V\)</span>首先约定一个在有限域<span
+class="math inline">\(\mathbb F\)</span>上擅入为 2 的算术电路<span
+class="math inline">\(\mathcal C\)</span>,计算所关心的函数. 假设<span
+class="math inline">\(\mathcal C\)</span>是分层形式,
+即电路可以分解成各层, 连线只连接相邻层的门. 假设<span
+class="math inline">\(\mathcal C\)</span>的深度为<span
+class="math inline">\(d\)</span>, 将各层编号为<span
+class="math inline">\(0\)</span>到<span
+class="math inline">\(d\)</span>, 其中第<span
+class="math inline">\(d\)</span>层是输入层, 第<span
+class="math inline">\(0\)</span>层是输出层.</p>
+<p>在第一条消息中, <span class="math inline">\(\mathcal
+P\)</span>告诉<span class="math inline">\(\mathcal
+V\)</span>电路的(声称的输出). 接着协议通过迭代逐步向输入层推进,
+每层对应一次迭代. 我们将<span class="math inline">\(\mathcal
+C\)</span>中的门描述为具有值: 加法(乘法)门的值,
+定义为其入邻居的和(乘积). 第<span
+class="math inline">\(i\)</span>次迭代的目的, 是将关于第<span
+class="math inline">\(i\)</span>层门值的声称, 归约为关于第<span
+class="math inline">\(i+1\)</span>层门值的声称.</p>
+<h3 id="协议细节">协议细节</h3>
+<p>先约定一些记号. 假设给定一个大小为<span
+class="math inline">\(S\)</span>,深度为<span
+class="math inline">\(d\)</span>, 扇入为 2 的分层算术电路<span
+class="math inline">\(\mathcal C\)</span>(<span
+class="math inline">\(\mathcal
+C\)</span>可以有多于一个输出门).将各层编号为<span
+class="math inline">\(0\)</span>到<span
+class="math inline">\(d\)</span>, 其中<span
+class="math inline">\(0\)</span>是输出层,<span
+class="math inline">\(d\)</span>是输入层. 令<span
+class="math inline">\(S_i\)</span>表示电路<span
+class="math inline">\(\mathcal C\)</span>第<span
+class="math inline">\(i\)</span>层的门数. 假设<span
+class="math inline">\(S_i\)</span>是 2 的幂, 并令<span
+class="math inline">\(S_i=2^{k_i}\)</span>.</p>
+<p>此外 GKR 协议还定义了一些函数.</p>
+<ul>
+<li><p><span class="math inline">\(W_i:\{0,1\}^{k_i}\to\mathbb
+F\)</span>表示以二进制门标签为输入, 输出第<span
+class="math inline">\(i\)</span>层中对应门的值的函数.<span
+class="math inline">\(\widetilde{W_i}\)</span>表示<span
+class="math inline">\(\widetilde W_i\)</span>的多线性扩展</p></li>
+<li><p><span class="math inline">\({\rm in}_{1,i},{\rm in}_{2,i}:
+\{0,1\}^{k_i}\to\{0,1\}^{k_{i+1}}\)</span>表示以<span
+class="math inline">\(\mathcal C\)</span>第<span
+class="math inline">\(i\)</span>层某个门的标签<span
+class="math inline">\(a\)</span>为输入,
+分别输出第一个和第二个入邻居的标签</p>
+<div class="callout callout-example"><div class="callout-title">例</div><div class="callout-body"><p>如果第<span class="math inline">\(i\)</span>层的门<span
+class="math inline">\(a\)</span>计算第<span
+class="math inline">\(i+1\)</span>层的门<span
+class="math inline">\(b\)</span>与<span
+class="math inline">\(c\)</span>的和, 那么<span
+class="math inline">\({\rm in}_{1,i}(a)=b,{\rm
+in}_{2,i}(a)=c\)</span>.</p>
+</div></div></li>
+<li><p><span class="math inline">\({\rm
+add}_i:\{0,1\}^{k_i+2k_{i+1}}\)</span>.这个函数以三个门标签<span
+class="math inline">\((a,b,c)\)</span>为输入, 当且仅当<span
+class="math inline">\((b,c)=({\rm in}_i(a),{\rm
+in}_i(b))\)</span>且门<span
+class="math inline">\(a\)</span>是加法门时返回 1.</p></li>
+<li><p><span class="math inline">\({\rm mult}_i\)</span>的定义和<span
+class="math inline">\(\mathrm{add}_i\)</span>类似, 它们两个共同构成<span
+class="math inline">\(\mathcal C\)</span>第<span
+class="math inline">\(i\)</span>层的连接谓词.</p></li>
+</ul>
+<p>然后我们来看具体协议.</p>
+<p>GKR 协议包含<span class="math inline">\(d\)</span>次迭代,
+电路每一层对应一次, 每次迭代<span
+class="math inline">\(i\)</span>开始时, <span
+class="math inline">\(\mathcal P\)</span>对某个点<span
+class="math inline">\(r_i\in\mathbb F^{k_i}\)</span>处的<span
+class="math inline">\(\widetilde{W}_i(r_i)\)</span>声称一个值.</p>
+<p>在第一次迭代开始时, 这个声称来自声称的电路输出. 具体地, 如果<span
+class="math inline">\(\mathcal C\)</span>有<span
+class="math inline">\(S_0=2^{k_0}\)</span>个输出, 令<span
+class="math inline">\(D:\{0,1\}^{k_0}\to \mathbb
+F\)</span>表示将输出门标签映射为该输出声称值的函数.
+那么验证这可以选取随机点<span class="math inline">\(r_0\in \mathbb
+F^{k_0}\)</span>, 在<span
+class="math inline">\(O(S_0)\)</span>时间内计算<span
+class="math inline">\(\widetilde D(r_0)\)</span>.由 Schwartz-Zipple
+引理, 如果<span class="math inline">\(\widetilde D(r_0)=\widetilde
+W_0(r_0)\)</span>那么验证者可以相信<span
+class="math inline">\(\widetilde D\)</span>与<span
+class="math inline">\(\widetilde W_0\)</span>是同一个多项式,
+从而所有的声称的输出都正确. 但是没有证明者的帮助, 验证者无法计算<span
+class="math inline">\(\widetilde{W}_0(r_0)\)</span>.</p>
+<p>我们想办法把关于<span class="math inline">\(\widetilde
+W_0(r_0)\)</span>的声称归约为关于某个<span
+class="math inline">\(r_{1}\in\mathbb F^{k_{1}}\)</span>处的<span
+class="math inline">\(\widetilde{W}_{1}(r_1)\)</span>处的声称.
+需要用到下面的引理</p>
+<div class="callout callout-lemma"><div class="callout-title">引理</div><div class="callout-body"><p><span class="math display">\[
+\widetilde W_i(z)=\sum_{b,c\in\{0,1\}^{k_{i+1}}}[\widetilde{\rm
+add}_i(z,b,c)(\widetilde{W}_{i+1}(b)+\widetilde
+W_{i+1}(c)+\widetilde{\rm mult}_i(z,b,c)(\widetilde
+W_{i+1}(b)\cdot\widetilde W_{i+1}(c))].
+\]</span></p>
+</div></div>
+<p>这个引理很自然，证明从略.</p>
+<p>我们回到协议中, 考虑一般的第<span
+class="math inline">\(i\)</span>轮情况. 为了检查证明者关于<span
+class="math inline">\(\widetilde W_i(r_i)\)</span>的声称,
+验证者将苏明成而此刻协议应用于多项式 <span class="math display">\[
+f_{r_i}^{(i)}(b,c)=\widetilde{\rm
+add}_i(z,b,c)(\widetilde{W}_{i+1}(b)+\widetilde
+W_{i+1}(c)+\widetilde{\rm mult}_i(z,b,c)(\widetilde
+W_{i+1}(b)\cdot\widetilde W_{i+1}(c))
+\]</span> 但是验证者不知道多项式<span class="math inline">\(\widetilde
+W_{i+1}\)</span>, 因此验证者实际上不知道它将 sumcheck
+协议应用于的多项式<span
+class="math inline">\(f_{r_i}^{(i)}\)</span>.但是验证者然后可以将
+sumcheck 协议应用与<span
+class="math inline">\(f_{r_i}^{(i)}\)</span>,因为在最后一轮之前,
+sumcheck 协议不需要验证者知道除了次数以外的任何信息. 现在的问题是,
+在最后一轮, sumcheck 协议需要验证者计算多项式<span
+class="math inline">\(f_{r_i}^{(i)}\)</span>在随机点处的求值.</p>
+<p>GKR 协议的处理是这样的: 将<span class="math inline">\(\mathcal
+V\)</span>必须要计算的<span
+class="math inline">\(f_{r_i}^{(i)}\)</span>的求值随机点记为<span
+class="math inline">\((b^*,c^*)\)</span>其中<span
+class="math inline">\(b^*\in \mathbb F^{k_{i+1}}\)</span>是前<span
+class="math inline">\(k_{i+1}\)</span>个元素, 而<span
+class="math inline">\(c^*\in \mathbb F^{k_{i+1}}\)</span>是后<span
+class="math inline">\(k_{i+1}\)</span>个元素. 仙子啊我们拆开<span
+class="math inline">\(f_{r_i}^{(i)}(b^*,c^*)\)</span>的计算,
+会发现需要计算以下四个函数</p>
+<ul>
+<li><span class="math inline">\(\widetilde{\rm
+add}_i(r_i,b^*,c^*)\)</span></li>
+<li><span class="math inline">\(\widetilde{\rm
+mult}_i(r_i,b^*,c^*)\)</span></li>
+<li><span class="math inline">\(\widetilde W_{i+1}(b^*)\)</span></li>
+<li><span class="math inline">\(\widetilde W_{i+1}(c^*)\)</span></li>
+</ul>
+<p>对于<span class="math inline">\(\widetilde{\rm
+add}_i(r_i,b^*,c^*)\)</span>和<span class="math inline">\(\widetilde{\rm
+mult}_i(r_i,b^*,c^*)\)</span>, 它们和输入输出无关, 只和电路的结构有关,
+我们假定验证者能高效地计算之. 现在问题聚焦于, <span
+class="math inline">\(\widetilde W_{i+1}(b^*)\)</span>和<span
+class="math inline">\(\widetilde W_{i+1}(c^*)\)</span>的计算.
+然而这依赖与对电路求值, 所以<span class="math inline">\(\mathcal
+V\)</span>要求<span class="math inline">\(\mathcal
+P\)</span>提供这两个值, 设为<span
+class="math inline">\(z_1\)</span>和<span
+class="math inline">\(z_2\)</span>. 此时我们又发现一个问题,
+在前面我们要求的是将<span class="math inline">\(\widetilde
+W_i(r_i)\)</span>的的声称归约到<span class="math inline">\(\widetilde
+W_{i+1}(r_{i+1})\)</span>的声称, 这是单点的声称.
+因此我们需要将多点的验证归约到单点. 所幸, 存在这种技术.</p>
+<div class="callout callout-note"><div class="callout-title">归约为单点验证</div><div class="callout-body"><p>假设验证者需要验证关于多线性扩展多项式<span
+class="math inline">\(\widetilde W:\mathbb F^m\to\mathbb
+F\)</span>的两个声明 <span class="math display">\[
+\widetilde W(b)=v_b,\; \widetilde W(c)=v_c,
+\]</span> 定义一条经过<span
+class="math inline">\(b,c\)</span>的参数化直线<span
+class="math inline">\(\ell(t)=b+t(c-b)\)</span>,满足<span
+class="math inline">\(\ell(0)=b,\ell(1)=c\)</span>.将多元多项式<span
+class="math inline">\(\widetilde W\)</span>限制在这条直线上,
+得到一元多项式<span class="math inline">\(q(t)=\widetilde
+W(\ell(t))\)</span>.原来的两个求值声明就转化成了 <span
+class="math display">\[
+q(0)=v_b,\;q(1)=v_c
+\]</span></p>
+</div></div>
+<p>回到协议中,</p>
+<ul>
+<li><span class="math inline">\(\mathcal
+P\)</span>发送一个次数至多为<span
+class="math inline">\(k_{i+1}\)</span>的一元多项式<span
+class="math inline">\(q\)</span>, 声称它是<span
+class="math inline">\(\widetilde W_{i+1}\circ \ell\)</span></li>
+<li><span class="math inline">\(\mathcal V\)</span>检查<span
+class="math inline">\(q(0)=z_1\)</span>且<span
+class="math inline">\(q(1)=z_2\)</span>, 然后随机选取点<span
+class="math inline">\(r^*\in\mathbb F\)</span>, 并要求<span
+class="math inline">\(\mathcal P\)</span>证明<span
+class="math inline">\(\widetilde
+W_{i+1}(\ell(r^*))=q(r^*)\)</span>.</li>
+<li>只要<span class="math inline">\(\mathcal V\)</span>相信这个证明,
+那么他就相信<span class="math inline">\(q\)</span>确实等于<span
+class="math inline">\(\widetilde W_{i+1}\circ \ell\)</span>,从而<span
+class="math inline">\(\widetilde W_{i+1}(b^*)=z_1\)</span>且<span
+class="math inline">\(\widetilde W_{i+1}(c^*)=z_2\)</span></li>
+</ul>
+<p>至此第<span class="math inline">\(i\)</span>次迭代完成.</p>
+<p>在最后一次迭代<span class="math inline">\(d\)</span>中,
+验证者必须自行计算<span class="math inline">\(\widetilde
+W_d(r_d)\)</span>.</p>
+<h3 id="gkr-协议的开销">GKR 协议的开销</h3>
+<table>
+<colgroup>
+<col style="width: 3%" />
+<col style="width: 17%" />
+<col style="width: 17%" />
+<col style="width: 15%" />
+<col style="width: 9%" />
+<col style="width: 28%" />
+<col style="width: 7%" />
+</colgroup>
+<thead>
+<tr>
+<th>项目</th>
+<th><span class="math inline">\(\mathcal P\)</span>计算复杂度</th>
+<th><span class="math inline">\(\mathcal V\)</span>计算复杂度</th>
+<th>通信复杂度</th>
+<th>交互轮数</th>
+<th>可靠性误差</th>
+<th>完备性误差</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>开销</td>
+<td><span class="math inline">\(O(S\log S)\)</span></td>
+<td><span class="math inline">\(O(n+d\log S)\)</span></td>
+<td><span class="math inline">\(O(d\log S)\)</span>个域元素</td>
+<td><span class="math inline">\(O(d\log S)\)</span></td>
+<td><span class="math inline">\(\le O(\frac{d\log S}{|\mathbb
+F|})\)</span></td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+</div>
+  </div>
+
+  <aside class="toc-side" hidden>
+    <nav class="toc-panel" aria-label="目录">
+      <div class="toc-title">目录</div>
+      <ol class="toc-list"></ol>
+    </nav>
+  </aside>
+
+  <footer class="article-foot">
+    <span>发布于 2026 年 11 月 17 日</span>
+    <span>更新于 2026 年 11 月 29 日</span>
+    
+    <span class="tags"><span class="tag">#zk</span></span>
+    
+    <a href="/blog/">全部文章</a>
+  </footer>
+
+  
+  <nav class="post-nav" aria-label="上下篇">
+    
+    <a class="prev" href="/posts/defnition-and-prepare/"><span><svg class="arrow arrow-left" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg>上一篇</span><b>[零知识证明] 第3章 定义与预备知识</b></a>
+    
+    
+    <a class="next" href="/posts/ddjl/"><span>下一篇<svg class="arrow arrow-right" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span><b>词二首</b></a>
+    
+  </nav>
+  
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <div class="container footer-meta">
+    <span>© 2026 cnxf</span>
+    <span class="dot"></span>
+    <span>我本微末凡尘，却也心向天空</span>
+  </div>
+  <div class="footer-river" aria-hidden="true">
+    <svg class="footer-river-svg" viewBox="0 0 1440 150" preserveAspectRatio="none">
+      <g class="river-layer r1"><path d="M0 70 C 126 44, 234 44, 360 70 S 594 96, 720 70 S 954 44, 1080 70 S 1314 96, 1440 70 S 1674 44, 1800 70 S 2034 96, 2160 70 S 2394 44, 2520 70 S 2754 96, 2880 70 V150 H0 Z" fill="#6a9bcc" opacity=".14"/></g>
+      <g class="river-layer r2"><path d="M0 95 C 252 73, 468 73, 720 95 S 1188 117, 1440 95 S 1908 73, 2160 95 S 2628 117, 2880 95 V150 H0 Z" fill="#7f9e6e" opacity=".14"/></g>
+      <g class="river-layer r3"><path d="M0 118 C 84 102, 156 102, 240 118 S 396 134, 480 118 S 636 102, 720 118 S 876 134, 960 118 S 1116 102, 1200 118 S 1356 134, 1440 118 S 1596 102, 1680 118 S 1836 134, 1920 118 S 2076 102, 2160 118 S 2316 134, 2400 118 S 2556 102, 2640 118 S 2796 134, 2880 118 V150 H0 Z" fill="#d97757" opacity=".16"/></g>
+    </svg>
+    <svg class="drifter" viewBox="-14 -16 28 24" width="34" height="29"><path d="M-12 0 h24 l-5 6 h-14 z" fill="#454440"/><path d="M0 -1 V-14 l8 12 z" fill="#d97757"/><path d="M-1 -1 V-11 l-6 10 z" fill="#e3b04b"/></svg>
+  </div>
+</footer>
+
+  <script src="/js/main.js" defer></script>
+</body>
+</html>
