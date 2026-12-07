@@ -21,10 +21,54 @@
     css.rel = 'stylesheet'; css.href = KATEX + 'katex.min.css';
     document.head.appendChild(css);
     load(KATEX + 'katex.min.js', function () {
+      var macros = {};
+      function renderWithMacroCompat(el, tex, displayMode) {
+        var current = tex;
+        for (var attempt = 0; attempt < 64; attempt++) {
+          try {
+            window.katex.render(current, el, {
+              displayMode: displayMode,
+              throwOnError: true,
+              macros: macros,
+              globalGroup: true
+            });
+            return;
+          } catch (err) {
+            var msg = err && err.message ? String(err.message) : '';
+            var match = msg.match(/Attempting to redefine (\\[A-Za-z]+)/);
+            if (match) {
+              var cmd = match[1].replace(/\\/g, '\\\\');
+              var next = current.replace(new RegExp('\\\\newcommand\\s*\\{\\s*' + cmd + '\\s*\\}', 'g'), '\\renewcommand{' + match[1] + '}')
+                .replace(new RegExp('\\\\newcommand\\s*' + cmd + '(?![A-Za-z])', 'g'), '\\renewcommand' + match[1]);
+              if (next !== current) {
+                current = next;
+                continue;
+              }
+            }
+            window.katex.render(current, el, {
+              displayMode: displayMode,
+              throwOnError: false,
+              macros: macros,
+              globalGroup: true
+            });
+            return;
+          }
+        }
+      }
       mathEls.forEach(function (el) {
-        var tex = el.textContent.replace(/^\\[\(\[]|\\[\)\]]$/g, '');
+        var tex = el.textContent.replace(/^\s*\\[\(\[]|\\[\)\]]\s*$/g, '');
+        var isDisplay = el.classList.contains('display');
         try {
-          window.katex.render(tex, el, { displayMode: el.classList.contains('display'), throwOnError: false });
+          renderWithMacroCompat(el, tex, isDisplay);
+          if (isDisplay && !el.querySelector('.katex-error')) {
+            var html = el.querySelector('.katex-html');
+            if (html && !html.textContent.trim() && !html.querySelector('svg, img, .rule, .hline, .vline')) {
+              el.style.display = 'none';
+              if (el.parentElement && el.parentElement.tagName === 'P' && el.parentElement.childNodes.length === 1) {
+                el.parentElement.style.display = 'none';
+              }
+            }
+          }
         } catch (e) { /* 保留原文 */ }
       });
     });
