@@ -63,9 +63,10 @@
           if (isDisplay && !el.querySelector('.katex-error')) {
             var html = el.querySelector('.katex-html');
             if (html && !html.textContent.trim() && !html.querySelector('svg, img, .rule, .hline, .vline')) {
-              el.style.display = 'none';
-              if (el.parentElement && el.parentElement.tagName === 'P' && el.parentElement.childNodes.length === 1) {
-                el.parentElement.style.display = 'none';
+              var parent = el.parentElement;
+              el.remove();
+              if (parent && parent.tagName === 'P' && !parent.textContent.trim() && !parent.children.length) {
+                parent.remove();
               }
             }
           }
