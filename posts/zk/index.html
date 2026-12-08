@@ -51,7 +51,7 @@
       <a class="chip" href="/series/notes/"><span class="swatch" aria-hidden="true"></span>数理笔记</a>
       <time datetime="2026-12-06">2026 年 12 月 6 日</time>
       <span class="dot"></span>
-      <span>约 2 分钟</span>
+      <span>约 3 分钟</span>
     </div>
     <h1>[零知识证明] 第11章 零知识证明与论证</h1>
     
@@ -62,40 +62,11 @@
   <div class="article-main">
     <details class="toc-mobile" hidden><summary>目录<span>＋</span></summary><ol class="toc-list"></ol></details>
     <div class="prose" id="prose"><p><span class="math display">\[
-\gdef\F{\mathbb{F}}
-\gdef\N{\mathbb{N}}
-\gdef\Z{\mathbb{Z}}
-\gdef\Q{\mathbb{Q}}
-\gdef\R{\mathbb{R}}
-\gdef\E{\mathbb{E}}
-\gdef\negl{\operatorname{negl}}
-\gdef\poly{\operatorname{poly}}
-\gdef\pA{\mathcal{A}}
-\gdef\pB{\mathcal{B}}
-\gdef\pC{\mathcal{C}}
-\gdef\pD{\mathcal{D}}
-\gdef\pE{\mathcal{E}}
-\gdef\pF{\mathcal{F}}
-\gdef\pG{\mathcal{G}}
-\gdef\pH{\mathcal{H}}
-\gdef\pI{\mathcal{I}}
-\gdef\pJ{\mathcal{J}}
-\gdef\pK{\mathcal{K}}
-\gdef\pL{\mathcal{L}}
-\gdef\pM{\mathcal{M}}
-\gdef\pN{\mathcal{N}}
-\gdef\pO{\mathcal{O}}
-\gdef\pP{\mathcal{P}}
-\gdef\pQ{\mathcal{Q}}
-\gdef\pR{\mathcal{R}}
-\gdef\pS{\mathcal{S}}
-\gdef\pT{\mathcal{T}}
-\gdef\pU{\mathcal{U}}
-\gdef\pV{\mathcal{V}}
-\gdef\pW{\mathcal{W}}
-\gdef\pX{\mathcal{X}}
-\gdef\pY{\mathcal{Y}}
-\gdef\pZ{\mathcal{Z}}
+\def\F{\mathbb{F}}
+\def\negl{\operatorname{negl}}
+\def\poly{\operatorname{poly}}
+\def\Pp{\mathcal{P}}
+\def\Vv{\mathcal{V}}
 \]</span></p>
 <h2 id="模拟范式">模拟范式</h2>
 <p>对零知识的直觉是: 除了”断言为真”这件事外,
@@ -134,8 +105,85 @@ D_1}[A(y)=1]-\Pr\limits_{y\leftarrow D_2}[A(y)=1]\right|.
 </ul>
 <h3 id="诚实验证者">诚实验证者</h3>
 <ul>
-<li>恶意(不诚实)验证者零知识: 对每个多项式时间</li>
+<li>恶意(不诚实)验证者零知识: 对每个多项式时间策略<span
+class="math inline">\(\widehat\Vv\)</span>都存在模拟器</li>
+<li>诚实验证者零知识(HVZK): 只要求对协议规定的验证者<span
+class="math inline">\(\Vv\)</span>存在模拟器</li>
 </ul>
+<h3 id="辅助输入">辅助输入</h3>
+<p>辅助输入零知识中,验证者额外拿到一个辅助输入<span
+class="math inline">\(z\)</span>(比如他在一个更大的协议中之前学到的东西)要求
+<span class="math display">\[
+\mathcal S(x,z)\approx
+\mathrm{View}_{\widehat\Vv}(\Pp(x),\widehat{\Vv}(x,z))
+\]</span> 这样定义的好处是对顺序符合封闭,
+把多个辅助输入零知识协议一次允许,
+结果仍然是零知识的.这个区别只在考虑恶意验证者时才有意义.</p>
+<blockquote>
+<p>我们主要关心非交互式完美零知识证明,所以诚实vs恶意,是否有辅助输入的区别不重要</p>
+</blockquote>
+<h2 id="例子-图非同构">例子: 图非同构</h2>
+<h3 id="问题">问题</h3>
+<p>两个<span class="math inline">\(n\)</span>个顶点的图<span
+class="math inline">\(G_1,G_2\)</span>是同构的, 指的是存在一个排列<span
+class="math inline">\(\pi\)</span>使得<span
+class="math inline">\(\pi(G_1)=\pi(G_2)\)</span>.要证明两个图同构很容易吗直接给出<span
+class="math inline">\(\pi\)</span>即可,但是要证明两个图不同构,
+就不那么容易了.下面的协议用交互解决证明两个图非同构的问题</p>
+<h3 id="协议">协议</h3>
+<ol type="1">
+<li>验证者秘密地选<span
+class="math inline">\(b\in\{1,2\}\)</span>和随机排列<span
+class="math inline">\(\pi\)</span>, 发送<span
+class="math inline">\(H=\pi(G_b)\)</span></li>
+<li>证明者回复<span class="math inline">\(b^\prime\)</span></li>
+<li>验证者在<span class="math inline">\(b&#39;=b\)</span>时接受</li>
+</ol>
+<p>直觉上就是,验证者把其中一张图打乱给证明者看, 询问这是那张图.</p>
+<h3 id="三条性质">三条性质</h3>
+<ul>
+<li>完美完备性: 如果<span class="math inline">\(G_1\not\cong
+G_2\)</span>,那么<span class="math inline">\(H\)</span>只与<span
+class="math inline">\(G_b\)</span>同构而与另一张不同构,
+(计算能力无限的)证明者能判断出<span
+class="math inline">\(H\)</span>与哪张图同构,从而唯一地确定<span
+class="math inline">\(b\)</span>.</li>
+<li>可靠性误差<span class="math inline">\(1/2\)</span>: 如果<span
+class="math inline">\(G_1\cong G_2\)</span>,那么当<span
+class="math inline">\(\pi\)</span>是均匀随机排列时<span
+class="math inline">\(\pi(G_1)\)</span>与<span
+class="math inline">\(\pi(G_2)\)</span>同分布.<span
+class="math inline">\(H\)</span>在统计意义上不含<span
+class="math inline">\(b\)</span>的信息, 证明者只有<span
+class="math inline">\(1/2\)</span>的概率猜对</li>
+<li>完美HVZK
+<ul>
+<li>模拟器<span class="math inline">\(\mathcal S\)</span>: 随机选择<span
+class="math inline">\(b\)</span>和<span
+class="math inline">\(\pi\)</span>,输出<span
+class="math inline">\((\pi(G_b),b)\)</span></li>
+<li>在真实交互中,诚实证明者总是回复<span
+class="math inline">\(b&#39;=b\)</span>所以正式视图恰好就是<span
+class="math inline">\(\pi(G_b),b\)</span>,和模拟器同分布</li>
+<li>直觉上: 证明者告诉验证者的, 只是验证者早就知道的<span
+class="math inline">\(b\)</span></li>
+</ul></li>
+</ul>
+<h3 id="对恶意验证者不安全">对恶意验证者不安全</h3>
+<p>设想这样一个场景: 恶意验证者手里有一张来历不明的图<span
+class="math inline">\(H^*\)</span>,他知道<span
+class="math inline">\(H^*\)</span>与<span
+class="math inline">\(G_1,G_2\)</span>中的某一张同构,
+但不知道是哪一张.该验证者把<span
+class="math inline">\(H^*\)</span>冒充<span
+class="math inline">\(\pi(G_b)\)</span>发送给证明者.诚实的证明者会如实回答<span
+class="math inline">\(H^*\)</span>与哪张图同构,与是验证者利用证明者的算力,
+学到一个他自己算不出来的信息(这里假设图同构没有多项式时间算法)</p>
+<p>这个攻击成立的原因是恶意验证者偏离了协议发送了一个自己不知道答案的问题.</p>
+<h3 id="修复思路">修复思路</h3>
+<p>角色对调, 再运行一个零知识证明,证明验证者知道一个<span
+class="math inline">\(b\)</span>使得<span class="math inline">\(H\cong
+G_b\)</span>,开销明显更大.</p>
 </div>
   </div>
 
@@ -148,7 +196,7 @@ D_1}[A(y)=1]-\Pr\limits_{y\leftarrow D_2}[A(y)=1]\right|.
 
   <footer class="article-foot">
     <span>发布于 2026 年 12 月 6 日</span>
-    <span>更新于 2026 年 12 月 7 日</span>
+    <span>更新于 2026 年 12 月 8 日</span>
     
     <span class="tags"><span class="tag">#zk</span></span>
     
